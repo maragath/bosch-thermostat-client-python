@@ -41,6 +41,7 @@ class NefitGateway(BaseGateway):
         password=None,
         session=None,
         ssl_context=None,
+        xmpp_server=None,
     ):
         """
         Initialize gateway.
@@ -49,6 +50,8 @@ class NefitGateway(BaseGateway):
         :param password:
         :param host:
         :param device_type -> NEFIT
+        :param xmpp_server: optional "host[:port]" of a local XMPP server
+            (no TLS) to use instead of the Bosch cloud
         """
         self._access_token = access_token.replace("-", "")
 
@@ -66,6 +69,7 @@ class NefitGateway(BaseGateway):
             encryption=Encryption(access_key, password),
             device_type=NEFIT,
             ssl_context=ssl_context,
+            xmpp_server=xmpp_server,
         )
         self._session_type = session_type
         self._data = {GATEWAY: {}, HC: None, DHW: None, SENSORS: None}

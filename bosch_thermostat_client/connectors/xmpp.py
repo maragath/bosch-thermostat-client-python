@@ -17,6 +17,7 @@ from .client.slixmpp010 import BoschClientXMPP
 
 from bosch_thermostat_client.const import (
     ACCESS_KEY,
+    XMPP_SERVER,
     GET,
     ID,
     PUT,
@@ -45,6 +46,16 @@ _STATUS_ERROR = re.compile(r"HTTP/1\.[0-1] [45]\d\d")
 _STATUS_NOT_FOUND = re.compile(r"HTTP/1\.[0-1] 404\b")
 
 
+def parse_xmpp_server(value: str | None) -> tuple[str, int] | None:
+    """Split "host[:port]" (default port 5222); None or "" means the cloud."""
+    if not value or not str(value).strip():
+        return None
+    host, sep, port = str(value).strip().rpartition(":")
+    if not sep or not port.isdigit():
+        return (str(value).strip(), 5222)
+    return (host, int(port))
+
+
 @dataclass
 class _PendingRequest:
     """One in-flight request, awaiting its reply."""
@@ -70,6 +81,9 @@ class XMPPBaseConnector:
 
         self._to = self._rrc_gateway_prefix + identifier
         self._password = self._accesskey_prefix + kwargs.get(ACCESS_KEY)
+        # Optional "host[:port]" of a local XMPP server (e.g. a proxy the
+        # gateway is redirected to). Without it the cloud server is used.
+        self._server = parse_xmpp_server(kwargs.get(XMPP_SERVER))
         self.client = BoschClientXMPP(
             jid=self._from, password=self._password, ssl_context=ssl_context
         )
@@ -289,7 +303,10 @@ class XMPPBaseConnector:
             try:
                 if not self._auth_success:
                     _LOGGER.info("XMPP not authorized, connecting...")
-                    self.client.connect()
+                    if self._server:
+                        self.client.connect(*self._server, plaintext=True)
+                    else:
+                        self.client.connect()
                     async with asyncio.timeout(TIMEOUT):
                         await self.connected_event.wait()
                     if not self._auth_success:
